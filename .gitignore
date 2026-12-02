@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local env files
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
