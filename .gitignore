@@ -23,3 +23,7 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Software factory runtime state
+/factory/jobs/
+/.worktrees/
