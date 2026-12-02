@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -57,3 +59,74 @@ def test_parse_cors_origins_trims_and_drops_empty_entries() -> None:
         "http://b.test",
     ]
     assert parse_cors_origins("") == []
+
+
+def test_origin_with_trailing_slash_gets_cors_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = make_client(monkeypatch, "http://localhost:3000/")
+
+    response = client.get("/health", headers={"Origin": "http://localhost:3000"})
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_parse_cors_origins_drops_one_trailing_slash() -> None:
+    assert parse_cors_origins(" http://a.test/ , https://b.test:8443/") == [
+        "http://a.test",
+        "https://b.test:8443",
+    ]
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://[::1]:3000",
+        "http://127.0.0.1:8000",
+        "https://a.test",
+        "HTTP://LOCALHOST:3000",
+    ],
+)
+def test_parse_cors_origins_keeps_valid_origins_as_written(origin: str) -> None:
+    assert parse_cors_origins(origin) == [origin]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "localhost:3000",
+        "http://localhost:3000/api",
+        "http://localhost:3000//",
+        "https://a.test?x=1",
+        "http://a.test?",
+        "http://a.test#frag",
+        "http://a.test#",
+        "http://user@a.test",
+        "http://a b",
+        "*",
+        "null",
+        "ftp://a.test",
+        "http://",
+        "http://localhost:",
+        "http://localhost:0",
+        "http://localhost:abc",
+        "http://localhost:99999",
+        "http://[::1",
+    ],
+)
+def test_invalid_origin_entry_fails_app_creation(
+    monkeypatch: pytest.MonkeyPatch, entry: str
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"CORS_ORIGINS entry '{entry}'")):
+        make_client(monkeypatch, entry)
+
+
+def test_invalid_origin_error_names_entry_and_expected_format(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(ValueError) as excinfo:
+        make_client(monkeypatch, "http://a.test, localhost:3000 ,http://b.test")
+
+    assert "'localhost:3000'" in str(excinfo.value)
+    assert "scheme://host[:port]" in str(excinfo.value)
