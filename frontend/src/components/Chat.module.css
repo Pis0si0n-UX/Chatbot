@@ -1,0 +1,75 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 48rem;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+}
+
+.heading {
+  padding: 1rem;
+  font-size: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.message {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--bubble);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.label {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.input {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--background);
+  background: var(--foreground);
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
