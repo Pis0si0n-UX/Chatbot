@@ -1,8 +1,9 @@
 import os
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 
 def parse_cors_origins(value: str) -> list[str]:
@@ -60,6 +61,11 @@ def create_app() -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    # Starlette sends response bodies on HEAD too, so send none, with GET's headers.
+    @app.head("/health")
+    async def health_head() -> Response:
+        return Response(headers=JSONResponse(await health()).headers)
 
     return app
 

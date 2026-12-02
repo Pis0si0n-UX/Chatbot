@@ -1,7 +1,9 @@
+import asyncio
 import re
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.types import Message, Scope
 
 from app.main import create_app, parse_cors_origins
 
@@ -130,3 +132,80 @@ def test_invalid_origin_error_names_entry_and_expected_format(
 
     assert "'localhost:3000'" in str(excinfo.value)
     assert "scheme://host[:port]" in str(excinfo.value)
+
+
+def test_head_health_returns_ok_without_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    response = make_client(monkeypatch, None).head("/health")
+
+    assert response.status_code == 200
+    assert response.content == b""
+
+
+def test_head_health_headers_match_get(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, None)
+
+    get_response = client.get("/health")
+    head_response = client.head("/health")
+
+    assert head_response.headers["content-type"] == get_response.headers["content-type"]
+    assert (
+        head_response.headers["content-length"]
+        == get_response.headers["content-length"]
+    )
+
+
+def test_head_health_listed_origin_gets_cors_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = make_client(monkeypatch, "http://a.test,http://b.test")
+
+    response = client.head("/health", headers={"Origin": "http://b.test"})
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://b.test"
+
+
+def test_head_health_unlisted_origin_gets_no_cors_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = make_client(monkeypatch, "http://a.test")
+
+    response = client.head("/health", headers={"Origin": "http://evil.example"})
+
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_head_health_app_sends_empty_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    # TestClient drops HEAD response bodies itself, so call the ASGI app directly.
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    app = create_app()
+    messages: list[Message] = []
+
+    async def receive() -> Message:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Message) -> None:
+        messages.append(message)
+
+    scope: Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "HEAD",
+        "scheme": "http",
+        "path": "/health",
+        "raw_path": b"/health",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"host", b"testserver")],
+        "client": ("127.0.0.1", 1),
+        "server": ("testserver", 80),
+    }
+
+    asyncio.run(app(scope, receive, send))
+
+    assert messages[0]["type"] == "http.response.start"
+    assert messages[0]["status"] == 200
+    bodies = [m.get("body", b"") for m in messages if m["type"] == "http.response.body"]
+    assert bodies == [b""]
